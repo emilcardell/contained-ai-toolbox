@@ -1,0 +1,49 @@
+# Local development overrides.
+# Publishes ports directly so the stack is reachable on localhost
+# without needing the Caddy reverse proxy.
+# Delete or git-ignore this file in production.
+version: "3.9"
+
+services:
+  filebrowser:
+    ports:
+      - "8080:80"
+
+  tika:
+    ports:
+      - "9998:9998"
+
+  qdrant:
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+
+  n8n:
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PROTOCOL=http
+      - N8N_SECURE_COOKIE=false
+
+  openwebui:
+    ports:
+      - "3001:8080"
+
+  postgres:
+    ports:
+      # Host port shifted to 55432 to avoid clashing with a local postgres install.
+      - "55432:5432"
+
+  spreadsheet-mcp:
+    ports:
+      - "8000:8000"   # mcpo OpenAPI gateway (OWUI tool server)
+      - "8090:8090"   # parser REST sidecar (n8n)
+
+  searxng:
+    ports:
+      - "8888:8080"
+
+  admin:
+    ports:
+      - "3002:3000"

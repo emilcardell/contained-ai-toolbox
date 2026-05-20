@@ -1,0 +1,240 @@
+version: "3.9"
+
+# boxai — PDF RAG stack
+# Chat LLM (Qwen3.6-35B) and the bge-m3 embedding model run on the
+# external llama.cpp host. This stack provides everything around them:
+# file upload, PDF extraction, vector DB, workflow engine, chat UI,
+# and a TLS reverse proxy.
+
+networks:
+  boxai:
+
+volumes:
+  filebrowser_db:
+  qdrant_data:
+  n8n_data:
+  openwebui_data:
+  caddy_data:
+  caddy_config:
+  postgres_data:
+  searxng_data:
+
+services:
+
+  filebrowser:
+    image: filebrowser/filebrowser:latest
+    container_name: filebrowser
+    restart: unless-stopped
+    # Mount the whole ./data tree so the watch-folder PDFs (pdfs/) and the
+    # files Open WebUI has ingested (owui-uploads/) are both browsable.
+    volumes:
+      - ./data:/srv
+      - filebrowser_db:/database
+    networks: [boxai]
+
+  tika:
+    image: apache/tika:latest-full
+    container_name: tika
+    restart: unless-stopped
+    networks: [boxai]
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 1 bash -c 'cat < /dev/null > /dev/tcp/localhost/6333' && echo ok || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [boxai]
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    environment:
+      - N8N_HOST=n8n.example.com
+      - N8N_PROTOCOL=https
+      - GENERIC_TIMEZONE=Europe/Stockholm
+      - N8N_SECURE_COOKIE=true
+      # Allow Code nodes to require Node built-ins (fs, path, crypto, http, https, url)
+      - NODE_FUNCTION_ALLOW_BUILTIN=fs,path,crypto,http,https,url
+      # Allow Code nodes to read process env vars via $env
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      # Allow file nodes to access the working dirs
+      - N8N_RESTRICT_FILE_ACCESS_TO=/data/pdfs:/data/spreadsheets
+      # Endpoints used inside workflows:
+      - LLM_BASE_URL=https://chat.example.com/v1
+      - LLM_MODEL=Qwen3.6-35B-A3B-Q5_K_M
+      - EMBEDDINGS_BASE_URL=https://embed.example.com/v1
+      - EMBEDDINGS_MODEL=bge-m3
+      - QDRANT_URL=http://qdrant:6333
+      - TIKA_URL=http://tika:9998
+      # Open WebUI: n8n uploads PDFs into per-assignment Knowledge collections
+      - OPENWEBUI_URL=http://openwebui:8080
+      - OPENWEBUI_API_KEY=${OPENWEBUI_API_KEY}
+      # Spreadsheet pipeline: parser sidecar (REST) + Postgres
+      - PARSER_URL=http://spreadsheet-mcp:8090
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=${POSTGRES_DB:-boxai}
+      - POSTGRES_USER=${POSTGRES_USER:-boxai}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./data/pdfs:/data/pdfs
+      - ./data/spreadsheets:/data/spreadsheets
+    depends_on:
+      postgres:
+        condition: service_healthy
+      spreadsheet-mcp:
+        condition: service_started
+    networks: [boxai]
+
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: openwebui
+    restart: unless-stopped
+    environment:
+      # Chat model on external llama.cpp
+      - OPENAI_API_BASE_URL=https://chat.example.com/v1
+      - OPENAI_API_KEY=sk-anything
+      # Vector DB for the built-in RAG / Knowledge feature
+      - VECTOR_DB=qdrant
+      - QDRANT_URI=http://qdrant:6333
+      # Embeddings via external bge-m3 sidecar on the llama.cpp host
+      - RAG_EMBEDDING_ENGINE=openai
+      - RAG_OPENAI_API_BASE_URL=https://embed.example.com/v1
+      - RAG_OPENAI_API_KEY=sk-anything
+      - RAG_EMBEDDING_MODEL=bge-m3
+      - RAG_EMBEDDING_BATCH_SIZE=16
+      # Document extraction via Tika sidecar
+      - CONTENT_EXTRACTION_ENGINE=tika
+      - TIKA_SERVER_URL=http://tika:9998
+      - PDF_EXTRACT_IMAGES=false
+      # Chunking aligned with the n8n ingest workflow
+      - CHUNK_SIZE=3500
+      - CHUNK_OVERLAP=400
+      # MCP tool support
+      - ENABLE_MCP=true
+      # Web search via local SearXNG
+      - ENABLE_RAG_WEB_SEARCH=true
+      - ENABLE_WEB_SEARCH=true
+      - RAG_WEB_SEARCH_ENGINE=searxng
+      - WEB_SEARCH_ENGINE=searxng
+      - SEARXNG_QUERY_URL=http://searxng:8080/search?q=<query>
+      - RAG_WEB_SEARCH_RESULT_COUNT=5
+      - RAG_WEB_SEARCH_CONCURRENT_REQUESTS=10
+    volumes:
+      - openwebui_data:/app/backend/data
+      # Expose OWUI's uploaded files on the host so filebrowser can see them.
+      - ./data/owui-uploads:/app/backend/data/uploads
+    depends_on:
+      - searxng
+    networks: [boxai]
+
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    restart: unless-stopped
+    environment:
+      - SEARXNG_BASE_URL=http://searxng:8080/
+      - SEARXNG_SECRET=${SEARXNG_SECRET:-change-me-in-production}
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+      - searxng_data:/var/cache/searxng
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID]
+    networks: [boxai]
+
+  caddy:
+    image: caddy:2
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [boxai]
+
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-boxai}
+      - POSTGRES_USER=${POSTGRES_USER:-boxai}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_RO_PASSWORD=${POSTGRES_RO_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-boxai} -d ${POSTGRES_DB:-boxai}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [boxai]
+
+  admin:
+    build: ./admin
+    image: boxai/admin:latest
+    container_name: admin
+    restart: unless-stopped
+    environment:
+      - OWUI_INTERNAL_URL=http://openwebui:8080
+      - N8N_INTERNAL_URL=http://n8n:5678
+      - N8N_API_KEY=${N8N_API_KEY}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-boxai}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-boxai}
+      - PDF_INCOMING_PATH=/data/pdfs/incoming
+      - PDF_PROCESSED_PATH=/data/pdfs/processed
+      - PDF_FAILED_PATH=/data/pdfs/failed
+      - SPREADSHEET_INCOMING_PATH=/data/spreadsheets/incoming
+      - SPREADSHEET_PROCESSED_PATH=/data/spreadsheets/processed
+      - SPREADSHEET_FAILED_PATH=/data/spreadsheets/failed
+    volumes:
+      - ./data/pdfs:/data/pdfs
+      - ./data/spreadsheets:/data/spreadsheets
+    depends_on:
+      postgres:
+        condition: service_healthy
+      openwebui:
+        condition: service_started
+    networks: [boxai]
+
+  spreadsheet-mcp:
+    build: ./mcp/spreadsheet-mcp
+    image: boxai/spreadsheet-mcp:latest
+    container_name: spreadsheet-mcp
+    restart: unless-stopped
+    environment:
+      # Postgres (read-only for query, full for ingest writes by n8n only)
+      - PG_HOST=postgres
+      - PG_PORT=5432
+      - PG_DB=${POSTGRES_DB:-boxai}
+      - PG_USER=boxai_ro
+      - PG_PASSWORD=${POSTGRES_RO_PASSWORD}
+      # Embeddings + Qdrant for the discover step
+      - EMBEDDINGS_BASE_URL=https://embed.example.com/v1
+      - EMBEDDINGS_MODEL=bge-m3
+      - QDRANT_URL=http://qdrant:6333
+      - QDRANT_COLLECTION=spreadsheets-meta
+      # Public download base for spreadsheet links shown in chat
+      - DOWNLOAD_BASE_URL=${DOWNLOAD_BASE_URL:-http://localhost:8080/files/spreadsheets/processed}
+      # mcpo OpenAPI gateway key — OWUI must send this as Authorization: Bearer
+      - MCPO_API_KEY=${MCPO_API_KEY}
+    volumes:
+      # Read-only: MCP must never write spreadsheet data
+      - ./data/spreadsheets:/data/spreadsheets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    networks: [boxai]

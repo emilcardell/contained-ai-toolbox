@@ -1,0 +1,21 @@
+# Secrets — DO NOT COMMIT
+.env
+.env.*
+!.env.example
+
+# Local dev data
+data/
+models/
+
+# Caddy — ignore a bare Caddyfile at root, but track the Caddyfile/ directory
+/Caddyfile
+!/Caddyfile/
+
+# Claude Code local settings
+.claude/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
