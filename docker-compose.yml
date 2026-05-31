@@ -1,16 +1,15 @@
 version: "3.9"
 
-# boxai — PDF RAG stack
+# containedai — PDF RAG stack
 # Chat LLM (Qwen3.6-35B) and the bge-m3 embedding model run on the
 # external llama.cpp host. This stack provides everything around them:
 # file upload, PDF extraction, vector DB, workflow engine, chat UI,
 # and a TLS reverse proxy.
 
 networks:
-  boxai:
+  containedai:
 
 volumes:
-  filebrowser_db:
   qdrant_data:
   n8n_data:
   openwebui_data:
@@ -21,22 +20,11 @@ volumes:
 
 services:
 
-  filebrowser:
-    image: filebrowser/filebrowser:latest
-    container_name: filebrowser
-    restart: unless-stopped
-    # Mount the whole ./data tree so the watch-folder PDFs (pdfs/) and the
-    # files Open WebUI has ingested (owui-uploads/) are both browsable.
-    volumes:
-      - ./data:/srv
-      - filebrowser_db:/database
-    networks: [boxai]
-
   tika:
     image: apache/tika:latest-full
     container_name: tika
     restart: unless-stopped
-    networks: [boxai]
+    networks: [containedai]
 
   qdrant:
     image: qdrant/qdrant:latest
@@ -49,7 +37,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    networks: [boxai]
+    networks: [containedai]
 
   n8n:
     image: n8nio/n8n:latest
@@ -66,22 +54,27 @@ services:
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
       # Allow file nodes to access the working dirs
       - N8N_RESTRICT_FILE_ACCESS_TO=/data/pdfs:/data/spreadsheets
+      # Raise code-node task runner timeout (default 300s is too short for LLM-heavy ingest loops)
+      - N8N_RUNNERS_TASK_TIMEOUT=1800
       # Endpoints used inside workflows:
-      - LLM_BASE_URL=https://chat.example.com/v1
-      - LLM_MODEL=Qwen3.6-35B-A3B-Q5_K_M
-      - EMBEDDINGS_BASE_URL=https://embed.example.com/v1
-      - EMBEDDINGS_MODEL=bge-m3
+      - LLM_BASE_URL=${LLM_BASE_URL:-https://chat.example.com/v1}
+      - LLM_MODEL=${LLM_MODEL:-Qwen3.6-35B-A3B-Q5_K_M}
+      - EMBEDDINGS_BASE_URL=${EMBEDDINGS_BASE_URL:-https://embed.example.com/v1}
+      - EMBEDDINGS_MODEL=${EMBEDDINGS_MODEL:-bge-m3}
       - QDRANT_URL=http://qdrant:6333
       - TIKA_URL=http://tika:9998
       # Open WebUI: n8n uploads PDFs into per-assignment Knowledge collections
       - OPENWEBUI_URL=http://openwebui:8080
       - OPENWEBUI_API_KEY=${OPENWEBUI_API_KEY}
+      # Used by the ingest flows as the x-internal-key to call admin's
+      # /api/internal/* endpoints (resolves slug -> owui collection id).
+      - N8N_API_KEY=${N8N_API_KEY}
       # Spreadsheet pipeline: parser sidecar (REST) + Postgres
       - PARSER_URL=http://spreadsheet-mcp:8090
       - POSTGRES_HOST=postgres
       - POSTGRES_PORT=5432
-      - POSTGRES_DB=${POSTGRES_DB:-boxai}
-      - POSTGRES_USER=${POSTGRES_USER:-boxai}
+      - POSTGRES_DB=${POSTGRES_DB:-containedai}
+      - POSTGRES_USER=${POSTGRES_USER:-containedai}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
     volumes:
       - n8n_data:/home/node/.n8n
@@ -92,7 +85,7 @@ services:
         condition: service_healthy
       spreadsheet-mcp:
         condition: service_started
-    networks: [boxai]
+    networks: [containedai]
 
   openwebui:
     image: ghcr.io/open-webui/open-webui:main
@@ -100,16 +93,16 @@ services:
     restart: unless-stopped
     environment:
       # Chat model on external llama.cpp
-      - OPENAI_API_BASE_URL=https://chat.example.com/v1
+      - OPENAI_API_BASE_URL=${LLM_BASE_URL:-https://chat.example.com/v1}
       - OPENAI_API_KEY=sk-anything
       # Vector DB for the built-in RAG / Knowledge feature
       - VECTOR_DB=qdrant
       - QDRANT_URI=http://qdrant:6333
       # Embeddings via external bge-m3 sidecar on the llama.cpp host
       - RAG_EMBEDDING_ENGINE=openai
-      - RAG_OPENAI_API_BASE_URL=https://embed.example.com/v1
+      - RAG_OPENAI_API_BASE_URL=${EMBEDDINGS_BASE_URL:-https://embed.example.com/v1}
       - RAG_OPENAI_API_KEY=sk-anything
-      - RAG_EMBEDDING_MODEL=bge-m3
+      - RAG_EMBEDDING_MODEL=${EMBEDDINGS_MODEL:-bge-m3}
       - RAG_EMBEDDING_BATCH_SIZE=16
       # Document extraction via Tika sidecar
       - CONTENT_EXTRACTION_ENGINE=tika
@@ -120,6 +113,8 @@ services:
       - CHUNK_OVERLAP=400
       # MCP tool support
       - ENABLE_MCP=true
+      # REST API keys (used by n8n, admin, research-mcp for ingest/query)
+      - ENABLE_API_KEYS=true
       # Web search via local SearXNG
       - ENABLE_RAG_WEB_SEARCH=true
       - ENABLE_WEB_SEARCH=true
@@ -130,11 +125,9 @@ services:
       - RAG_WEB_SEARCH_CONCURRENT_REQUESTS=10
     volumes:
       - openwebui_data:/app/backend/data
-      # Expose OWUI's uploaded files on the host so filebrowser can see them.
-      - ./data/owui-uploads:/app/backend/data/uploads
     depends_on:
       - searxng
-    networks: [boxai]
+    networks: [containedai]
 
   searxng:
     image: searxng/searxng:latest
@@ -148,7 +141,7 @@ services:
       - searxng_data:/var/cache/searxng
     cap_drop: [ALL]
     cap_add: [CHOWN, SETGID, SETUID]
-    networks: [boxai]
+    networks: [containedai]
 
   caddy:
     image: caddy:2
@@ -157,76 +150,114 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "8100:8100"
     volumes:
       - ./Caddyfile/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    networks: [boxai]
+    networks: [containedai]
 
   postgres:
     image: postgres:16
     container_name: postgres
     restart: unless-stopped
     environment:
-      - POSTGRES_DB=${POSTGRES_DB:-boxai}
-      - POSTGRES_USER=${POSTGRES_USER:-boxai}
+      - POSTGRES_DB=${POSTGRES_DB:-containedai}
+      - POSTGRES_USER=${POSTGRES_USER:-containedai}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
       - POSTGRES_RO_PASSWORD=${POSTGRES_RO_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-boxai} -d ${POSTGRES_DB:-boxai}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-containedai} -d ${POSTGRES_DB:-containedai}"]
       interval: 5s
       timeout: 5s
       retries: 10
-    networks: [boxai]
+    networks: [containedai]
+
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: docker-proxy
+    restart: unless-stopped
+    environment:
+      # Allow only the container operations admin needs for Quartz orchestration
+      - CONTAINERS=1
+      - POST=1
+      - DELETE=1
+      - ALLOW_START=1
+      - ALLOW_STOP=1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [containedai]
 
   admin:
     build: ./admin
-    image: boxai/admin:latest
+    image: containedai/admin:latest
     container_name: admin
     restart: unless-stopped
     environment:
       - OWUI_INTERNAL_URL=http://openwebui:8080
       - N8N_INTERNAL_URL=http://n8n:5678
       - N8N_API_KEY=${N8N_API_KEY}
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-boxai}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-boxai}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-containedai}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-containedai}
       - PDF_INCOMING_PATH=/data/pdfs/incoming
       - PDF_PROCESSED_PATH=/data/pdfs/processed
       - PDF_FAILED_PATH=/data/pdfs/failed
       - SPREADSHEET_INCOMING_PATH=/data/spreadsheets/incoming
       - SPREADSHEET_PROCESSED_PATH=/data/spreadsheets/processed
       - SPREADSHEET_FAILED_PATH=/data/spreadsheets/failed
+      - RESEARCH_DATA_PATH=/data/research
+      - RESEARCH_URL_BASE=${RESEARCH_URL_BASE:-https://research.example.com}
+      # Spreadsheet ingest pipeline (called by n8n webhook)
+      - PARSER_URL=http://spreadsheet-mcp:8090
+      - QDRANT_URL=http://qdrant:6333
+      - EMBEDDINGS_BASE_URL=${EMBEDDINGS_BASE_URL}
+      - EMBEDDINGS_MODEL=${EMBEDDINGS_MODEL:-bge-m3}
+      - LLM_BASE_URL=${LLM_BASE_URL}
+      - LLM_MODEL=${LLM_MODEL}
+      # Quartz container orchestration (via socket proxy)
+      - DOCKER_PROXY_URL=http://docker-proxy:2375
+      - DOCKER_NETWORK=${DOCKER_NETWORK:-contained-ai-toolbox_containedai}
+      - QUARTZ_IMAGE=${QUARTZ_IMAGE:-containedai/quartz:latest}
+      # HOST path to ./data/research — Docker bind mounts use host paths, not container paths
+      - RESEARCH_HOST_PATH=${RESEARCH_HOST_PATH}
+      - CADDY_ADMIN_URL=http://caddy:2019
+      - RESEARCH_PORT=8100
     volumes:
       - ./data/pdfs:/data/pdfs
       - ./data/spreadsheets:/data/spreadsheets
+      - ./data/research:/data/research
     depends_on:
       postgres:
         condition: service_healthy
       openwebui:
         condition: service_started
-    networks: [boxai]
+      spreadsheet-mcp:
+        condition: service_started
+      docker-proxy:
+        condition: service_started
+    networks: [containedai]
 
   spreadsheet-mcp:
     build: ./mcp/spreadsheet-mcp
-    image: boxai/spreadsheet-mcp:latest
+    image: containedai/spreadsheet-mcp:latest
     container_name: spreadsheet-mcp
     restart: unless-stopped
     environment:
       # Postgres (read-only for query, full for ingest writes by n8n only)
       - PG_HOST=postgres
       - PG_PORT=5432
-      - PG_DB=${POSTGRES_DB:-boxai}
-      - PG_USER=boxai_ro
+      - PG_DB=${POSTGRES_DB:-containedai}
+      - PG_USER=containedai_ro
       - PG_PASSWORD=${POSTGRES_RO_PASSWORD}
       # Embeddings + Qdrant for the discover step
-      - EMBEDDINGS_BASE_URL=https://embed.example.com/v1
-      - EMBEDDINGS_MODEL=bge-m3
+      - EMBEDDINGS_BASE_URL=${EMBEDDINGS_BASE_URL:-https://embed.example.com/v1}
+      - EMBEDDINGS_MODEL=${EMBEDDINGS_MODEL:-bge-m3}
       - QDRANT_URL=http://qdrant:6333
       - QDRANT_COLLECTION=spreadsheets-meta
-      # Public download base for spreadsheet links shown in chat
-      - DOWNLOAD_BASE_URL=${DOWNLOAD_BASE_URL:-http://localhost:8080/files/spreadsheets/processed}
+      # Download URLs served by the admin app (/api/files/spreadsheets/...)
+      - DOWNLOAD_BASE_URL=${ADMIN_PUBLIC_URL:-https://admin.example.com}/api/files/spreadsheets
       # mcpo OpenAPI gateway key — OWUI must send this as Authorization: Bearer
       - MCPO_API_KEY=${MCPO_API_KEY}
     volumes:
@@ -237,4 +268,22 @@ services:
         condition: service_healthy
       qdrant:
         condition: service_healthy
-    networks: [boxai]
+    networks: [containedai]
+
+  research-mcp:
+    build: ./mcp/research-mcp
+    image: containedai/research-mcp:latest
+    container_name: research-mcp
+    restart: unless-stopped
+    environment:
+      - RESEARCH_DATA_PATH=/data/research
+      # Public base URL of the published research sites; returned by query tools
+      - RESEARCH_URL_BASE=${RESEARCH_URL_BASE:-https://research.example.com}
+      # mcpo OpenAPI gateway key — OWUI must send this as Authorization: Bearer
+      - MCPO_API_KEY=${MCPO_API_KEY}
+      # Sync research markdown files to OWUI Knowledge collections
+      - OWUI_INTERNAL_URL=http://openwebui:8080
+      - OWUI_API_KEY=${OPENWEBUI_API_KEY}
+    volumes:
+      - ./data/research:/data/research:rw
+    networks: [containedai]

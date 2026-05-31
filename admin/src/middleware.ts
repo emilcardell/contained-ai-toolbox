@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-// Paths that don't require a session cookie
-const PUBLIC = ['/login', '/api/auth/login'];
+// Paths that don't require a session cookie.
+// /api/internal/* is service-to-service (n8n, MCPs) and does its own
+// x-internal-key auth, so it must bypass the session-cookie check.
+const PUBLIC = ['/login', '/api/auth/login', '/api/internal'];
 
 export function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl;
