@@ -51,7 +51,7 @@ $functionBody = @{
     name    = "🔗 Quick Links"
     content = $functionCode
     meta    = @{
-        description = "Role-aware links to all boxai services. Admins also see FileBrowser, n8n, Qdrant, and MCP."
+        description = "Role-aware links to all containedai services. Admins also see FileBrowser, n8n, Qdrant, and MCP."
     }
 } | ConvertTo-Json -Depth 5 -Compress
 
@@ -76,7 +76,7 @@ catch {
 Write-Host "Creating Data Workspace model card..."
 
 $systemPrompt = @"
-You are the Data Workspace assistant for boxai.
+You are the Data Workspace assistant for containedai.
 
 When a user opens a new chat, greet them with exactly this markdown (fill in admin section only if they are an admin):
 

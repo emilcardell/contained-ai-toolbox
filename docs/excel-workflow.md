@@ -110,8 +110,8 @@ FROM spreadsheets s,
 ```
 
 **Users:**
-- `boxai` — read/write (n8n ingest)
-- `boxai_ro` — read-only (spreadsheet-mcp query path, enforced at DB level)
+- `containedai` — read/write (n8n ingest)
+- `containedai_ro` — read-only (spreadsheet-mcp query path, enforced at DB level)
 
 ---
 
@@ -176,7 +176,7 @@ Semantic search: embeds the user's question with bge-m3, searches `spreadsheets-
 → The model uses this to learn which `spreadsheet_id` to query and to understand the column names.
 
 #### `run_query`
-Executes a read-only `SELECT`/`WITH` against Postgres as `boxai_ro`.  
+Executes a read-only `SELECT`/`WITH` against Postgres as `containedai_ro`.  
 SQL is validated (only SELECT/WITH allowed) before execution.  
 Results capped at 200 rows.
 

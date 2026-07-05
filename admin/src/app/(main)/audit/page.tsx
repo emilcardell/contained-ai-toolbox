@@ -10,10 +10,7 @@ interface AuditRow {
     created_at: string;
 }
 
-type ApiResponse =
-    | AuditRow[]
-    | { pending: true; rows: [] }
-    | { error: string };
+type ApiResponse = AuditRow[] | { pending: true; rows: [] } | { error: string };
 
 export default function AuditPage() {
     const [rows, setRows] = useState<AuditRow[]>([]);
@@ -25,77 +22,66 @@ export default function AuditPage() {
         fetch('/api/audit')
             .then((r) => r.json() as Promise<ApiResponse>)
             .then((data) => {
-                if (Array.isArray(data)) {
-                    setRows(data);
-                } else if ('pending' in data && data.pending) {
-                    setPending(true);
-                } else if ('error' in data) {
-                    setError(data.error);
-                }
+                if (Array.isArray(data)) { setRows(data); }
+                else if ('pending' in data && data.pending) { setPending(true); }
+                else if ('error' in data) { setError(data.error); }
                 setLoading(false);
             })
-            .catch(() => {
-                setError('Network error');
-                setLoading(false);
-            });
+            .catch(() => { setError('Network error'); setLoading(false); });
     }, []);
 
     return (
-        <div className="p-8">
-            <h1 className="text-2xl font-bold text-gray-900 mb-1">Audit Log</h1>
-            <p className="text-sm text-gray-500 mb-8">System activity log.</p>
+        <div className="p-8 max-w-5xl">
+            <h1 className="text-xl font-semibold text-white mb-0.5">Audit Log</h1>
+            <p className="text-sm text-zinc-500 mb-8">System activity log.</p>
 
-            {loading && <p className="text-sm text-gray-400">Loading…</p>}
+            {loading && <p className="text-sm text-zinc-600">Loading…</p>}
 
             {pending && (
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-6 text-sm text-amber-800">
+                <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-5 text-sm text-amber-300">
                     <p className="font-semibold mb-1">Audit log table not yet created</p>
-                    <p>
-                        The <code className="font-mono">audit_log</code> database table will be added as
-                        part of the schema migration (Task&nbsp;#4). Once that migration runs, entries
-                        will appear here automatically.
+                    <p className="text-amber-400/70">
+                        The <code className="font-mono">audit_log</code> table will be created by the collections schema migration.
                     </p>
                 </div>
             )}
 
             {error && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">
+                <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">
                     {error}
                 </div>
             )}
 
             {!loading && !pending && !error && (
-                <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                <div className="rounded-xl border border-white/[0.06] overflow-hidden" style={{ backgroundColor: '#1a1a1a' }}>
                     <table className="w-full text-sm">
-                        <thead className="bg-gray-50">
-                            <tr className="text-left text-gray-500">
-                                <th className="px-6 py-3 font-medium">Time</th>
-                                <th className="px-6 py-3 font-medium">Action</th>
-                                <th className="px-6 py-3 font-medium">User</th>
-                                <th className="px-6 py-3 font-medium">Details</th>
+                        <thead>
+                            <tr className="text-left text-zinc-500 border-b border-white/[0.06]" style={{ backgroundColor: '#141414' }}>
+                                <th className="px-5 py-3 font-medium text-xs">Time</th>
+                                <th className="px-5 py-3 font-medium text-xs">Action</th>
+                                <th className="px-5 py-3 font-medium text-xs">User</th>
+                                <th className="px-5 py-3 font-medium text-xs">Details</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        <tbody className="divide-y divide-white/[0.04]">
                             {rows.length === 0 ? (
                                 <tr>
-                                    <td colSpan={4} className="px-6 py-10 text-center text-gray-400">
+                                    <td colSpan={4} className="px-5 py-10 text-center text-zinc-600 text-sm">
                                         No audit log entries yet.
                                     </td>
                                 </tr>
-                            ) : (
-                                rows.map((row) => (
-                                    <tr key={row.id} className="hover:bg-gray-50">
-                                        <td className="px-6 py-3 text-gray-400 whitespace-nowrap">
-                                            {new Date(row.created_at).toLocaleString()}
-                                        </td>
-                                        <td className="px-6 py-3 text-gray-900 font-medium">{row.action}</td>
-                                        <td className="px-6 py-3 text-gray-500 font-mono text-xs">{row.user_id}</td>
-                                        <td className="px-6 py-3 text-gray-400 font-mono text-xs">
-                                            {JSON.stringify(row.details)}
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
+                            ) : rows.map((row) => (
+                                <tr key={row.id} className="hover:bg-white/[0.02] transition-colors">
+                                    <td className="px-5 py-3 text-zinc-500 whitespace-nowrap text-xs">
+                                        {new Date(row.created_at).toLocaleString()}
+                                    </td>
+                                    <td className="px-5 py-3 text-zinc-200 font-medium">{row.action}</td>
+                                    <td className="px-5 py-3 text-zinc-500 font-mono text-xs">{row.user_id}</td>
+                                    <td className="px-5 py-3 text-zinc-600 font-mono text-xs truncate max-w-xs">
+                                        {JSON.stringify(row.details)}
+                                    </td>
+                                </tr>
+                            ))}
                         </tbody>
                     </table>
                 </div>

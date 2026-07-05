@@ -1,6 +1,6 @@
 # Install / Setup / Doctor TUI
 
-A terminal-based interactive tool that installs the boxai stack, configures it for the detected hardware, and verifies that every component is healthy. Operators run this instead of reading documentation.
+A terminal-based interactive tool that installs the containedai stack, configures it for the detected hardware, and verifies that every component is healthy. Operators run this instead of reading documentation.
 
 ---
 
@@ -15,7 +15,7 @@ A terminal-based interactive tool that installs the boxai stack, configures it f
 All three modes run from the same TUI entry point:
 
 ```
-boxai-tui
+containedai-tui
   ├─ Install
   ├─ Setup
   └─ Doctor
@@ -126,7 +126,7 @@ Each answer updates `.env` and the relevant compose override. At the end, the TU
 Checks every component and prints a pass/fail table. Runs without changing any state.
 
 ```
-boxai doctor
+containedai doctor
 ```
 
 ### Checks performed
@@ -154,7 +154,7 @@ boxai doctor
 ### Sample output
 
 ```
-boxai doctor  ─────────────────────────────────────────
+containedai doctor  ─────────────────────────────────────────
  ✓ Docker             26.1.4
  ✓ Postgres           accepting connections (55432)
  ✓ Qdrant             healthy (6333)
@@ -191,7 +191,7 @@ Failures print in red with a one-line remediation hint:
 
 - **Language:** Python 3.11+ (matches the OWUI Function ecosystem; operators already have it)
 - **TUI library:** [Textual](https://github.com/Textualize/textual) — full-screen, mouse-optional, ships as a pip package
-- **Packaging:** single `pip install boxai-tui` or `pipx install boxai-tui`; exposes the `boxai` CLI entry point
+- **Packaging:** single `pip install containedai-tui` or `pipx install containedai-tui`; exposes the `containedai` CLI entry point
 
 ### Docker compose override per GPU
 
@@ -219,10 +219,10 @@ The TUI sets these in the GPU override file automatically when AMD + Strix Halo 
 
 ```
 tools/
-  boxai-tui/
+  containedai-tui/
     pyproject.toml
     src/
-      boxai_tui/
+      containedai_tui/
         __init__.py
         cli.py          # entry point — routes to install / setup / doctor
         detect.py       # GPU detection logic

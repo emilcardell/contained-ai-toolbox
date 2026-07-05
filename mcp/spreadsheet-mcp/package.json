@@ -2,7 +2,7 @@
     "name": "spreadsheet-mcp",
     "version": "0.1.0",
     "private": true,
-    "description": "boxai MCP server: discover + query spreadsheets stored as jsonb in postgres, indexed in qdrant.",
+    "description": "containedai MCP server: discover + query spreadsheets stored as jsonb in postgres, indexed in qdrant.",
     "type": "module",
     "main": "dist/mcp.js",
     "scripts": {

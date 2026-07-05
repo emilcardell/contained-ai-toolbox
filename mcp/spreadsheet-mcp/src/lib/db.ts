@@ -6,8 +6,8 @@ const { Pool } = pg;
 export const pool = new Pool({
     host: process.env.PG_HOST ?? 'postgres',
     port: Number(process.env.PG_PORT ?? 5432),
-    database: process.env.PG_DB ?? 'boxai',
-    user: process.env.PG_USER ?? 'boxai_ro',
+    database: process.env.PG_DB ?? 'containedai',
+    user: process.env.PG_USER ?? 'containedai_ro',
     password: process.env.PG_PASSWORD ?? '',
     max: 5,
     idleTimeoutMillis: 30_000,

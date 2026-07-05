@@ -274,6 +274,13 @@ The `xlsx-ingest` flow parses, profiles, and indexes the file. In a chat, ask *"
 | Admin links / friendly subdomains | [docs/admin-links.md](docs/admin-links.md) |
 | Unified user experience plan | [docs/unified-user-experience.md](docs/unified-user-experience.md) |
 | Install / Setup / Doctor TUI (planned) | [docs/install-setup-doctor-tui.md](docs/install-setup-doctor-tui.md) |
+| Private deployment via WireGuard (planned) | [docs/wireguard.md](docs/wireguard.md) |
+| Edge SSO via Google / Microsoft (planned) | [docs/sso.md](docs/sso.md) |
+| External security scanner (planned) | [docs/security-scan.md](docs/security-scan.md) |
+| Compliance Center audit evidence + network monitoring (planned) | [docs/compliance-center.md](docs/compliance-center.md) |
+| Complete data purge (planned) | [docs/admin-data-purge.md](docs/admin-data-purge.md) |
+| Collection-centric admin redesign (planned) | [docs/admin-collections.md](docs/admin-collections.md) |
+| Research collections (Markdown + Quartz) (planned) | [docs/research-collections.md](docs/research-collections.md) |
 
 ---
 

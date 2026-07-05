@@ -1,0 +1,19 @@
+{
+    "name": "research-mcp",
+    "version": "0.1.0",
+    "private": true,
+    "description": "containedai MCP server: read/write markdown files in research collections.",
+    "type": "module",
+    "main": "dist/mcp.js",
+    "scripts": {
+        "build": "tsc -p .",
+        "start": "node dist/mcp.js"
+    },
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.0.4"
+    },
+    "devDependencies": {
+        "@types/node": "^22.9.0",
+        "typescript": "^5.6.3"
+    }
+}

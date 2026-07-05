@@ -1,5 +1,5 @@
 // SQL safety guard for LLM-generated queries.
-// We only allow read-only single statements. The DB-level boxai_ro role is the
+// We only allow read-only single statements. The DB-level containedai_ro role is the
 // hard backstop, but rejecting obviously-bad SQL early gives better errors and
 // avoids round-trips.
 

@@ -2,21 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Layers, GitBranch, FileText, Table2, BookOpen } from 'lucide-react';
 
-interface PdfJob {
-    status: 'queued' | 'done' | 'failed';
-}
-
-interface Flow {
-    active: boolean;
-}
+interface Collection { type: 'pdf' | 'spreadsheet' | 'research' }
+interface Flow { active: boolean }
 
 interface Stats {
-    pdfsQueued: number;
-    pdfsDone: number;
-    pdfsFailed: number;
-    spreadsheets: number;
-    knowledge: number;
+    total: number;
+    pdf: number;
+    spreadsheet: number;
+    research: number;
     flowsActive: number;
     flowsTotal: number;
 }
@@ -27,19 +22,16 @@ export default function Dashboard() {
 
     useEffect(() => {
         Promise.all([
-            fetch('/api/jobs?type=pdf').then((r) => (r.ok ? r.json() : [])),
-            fetch('/api/spreadsheets').then((r) => (r.ok ? r.json() : [])),
-            fetch('/api/knowledge').then((r) => (r.ok ? r.json() : [])),
+            fetch('/api/collections').then((r) => (r.ok ? r.json() : [])),
             fetch('/api/flows').then((r) => (r.ok ? r.json() : [])),
-        ]).then(([pdfs, sheets, knowledge, flows]) => {
-            const pdfList = Array.isArray(pdfs) ? (pdfs as PdfJob[]) : [];
-            const flowList = Array.isArray(flows) ? (flows as Flow[]) : [];
+        ]).then(([cols, flows]) => {
+            const colList = Array.isArray(cols) ? cols as Collection[] : [];
+            const flowList = Array.isArray(flows) ? flows as Flow[] : [];
             setStats({
-                pdfsQueued: pdfList.filter((j) => j.status === 'queued').length,
-                pdfsDone: pdfList.filter((j) => j.status === 'done').length,
-                pdfsFailed: pdfList.filter((j) => j.status === 'failed').length,
-                spreadsheets: Array.isArray(sheets) ? sheets.length : 0,
-                knowledge: Array.isArray(knowledge) ? knowledge.length : 0,
+                total: colList.length,
+                pdf: colList.filter((c) => c.type === 'pdf').length,
+                spreadsheet: colList.filter((c) => c.type === 'spreadsheet').length,
+                research: colList.filter((c) => c.type === 'research').length,
                 flowsActive: flowList.filter((f) => f.active).length,
                 flowsTotal: flowList.length,
             });
@@ -47,43 +39,84 @@ export default function Dashboard() {
         });
     }, []);
 
-    const cards = stats
-        ? [
-            { title: 'PDFs queued', value: stats.pdfsQueued, href: '/pdfs', color: 'border-amber-200 bg-amber-50' },
-            { title: 'PDFs processed', value: stats.pdfsDone, href: '/pdfs', color: 'border-green-200 bg-green-50' },
-            { title: 'PDFs failed', value: stats.pdfsFailed, href: '/pdfs', color: 'border-red-200 bg-red-50' },
-            { title: 'Spreadsheets', value: stats.spreadsheets, href: '/spreadsheets', color: 'border-purple-200 bg-purple-50' },
-            { title: 'Knowledge collections', value: stats.knowledge, href: '/knowledge', color: 'border-blue-200 bg-blue-50' },
-            {
-                title: 'Active workflows',
-                value: `${stats.flowsActive} / ${stats.flowsTotal}`,
-                href: '/flows',
-                color: 'border-indigo-200 bg-indigo-50',
-            },
-        ]
-        : [];
-
     return (
-        <div className="p-8">
-            <h1 className="text-2xl font-bold text-gray-900 mb-1">Dashboard</h1>
-            <p className="text-sm text-gray-500 mb-8">Stack overview</p>
+        <div className="p-8 max-w-4xl">
+            <h1 className="text-xl font-semibold text-white mb-0.5">Dashboard</h1>
+            <p className="text-sm text-zinc-500 mb-8">Stack overview</p>
 
             {loading ? (
-                <p className="text-sm text-gray-400">Loading…</p>
-            ) : (
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-                    {cards.map((card) => (
-                        <Link
-                            key={card.title}
-                            href={card.href}
-                            className={`block rounded-xl border p-6 hover:shadow-md transition-shadow ${card.color}`}
-                        >
-                            <div className="text-3xl font-bold text-gray-900 mb-1">{card.value}</div>
-                            <div className="text-sm text-gray-600">{card.title}</div>
-                        </Link>
-                    ))}
+                <p className="text-sm text-zinc-600">Loading…</p>
+            ) : stats && (
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                    <StatCard
+                        href="/collections"
+                        icon={<Layers className="w-4 h-4" strokeWidth={1.75} />}
+                        label="Collections"
+                        value={stats.total}
+                        color="blue"
+                    />
+                    <StatCard
+                        href="/collections?type=pdf"
+                        icon={<FileText className="w-4 h-4" strokeWidth={1.75} />}
+                        label="PDF"
+                        value={stats.pdf}
+                        color="amber"
+                    />
+                    <StatCard
+                        href="/collections?type=spreadsheet"
+                        icon={<Table2 className="w-4 h-4" strokeWidth={1.75} />}
+                        label="Spreadsheet"
+                        value={stats.spreadsheet}
+                        color="green"
+                    />
+                    <StatCard
+                        href="/collections?type=research"
+                        icon={<BookOpen className="w-4 h-4" strokeWidth={1.75} />}
+                        label="Research"
+                        value={stats.research}
+                        color="purple"
+                    />
+                    <StatCard
+                        href="/flows"
+                        icon={<GitBranch className="w-4 h-4" strokeWidth={1.75} />}
+                        label="Active workflows"
+                        value={`${stats.flowsActive} / ${stats.flowsTotal}`}
+                        color="indigo"
+                    />
                 </div>
             )}
         </div>
+    );
+}
+
+const colorMap: Record<string, string> = {
+    blue:   'text-blue-400 bg-blue-500/10',
+    amber:  'text-amber-400 bg-amber-500/10',
+    green:  'text-emerald-400 bg-emerald-500/10',
+    purple: 'text-purple-400 bg-purple-500/10',
+    indigo: 'text-indigo-400 bg-indigo-500/10',
+};
+
+function StatCard({
+    href, icon, label, value, color,
+}: {
+    href: string;
+    icon: React.ReactNode;
+    label: string;
+    value: string | number;
+    color: string;
+}) {
+    return (
+        <Link
+            href={href}
+            className="rounded-xl border border-white/[0.06] p-5 hover:bg-white/[0.02] transition-colors"
+            style={{ backgroundColor: '#1a1a1a' }}
+        >
+            <div className={`inline-flex p-2 rounded-lg mb-3 ${colorMap[color]}`}>
+                {icon}
+            </div>
+            <div className="text-2xl font-semibold text-white mb-0.5">{value}</div>
+            <div className="text-xs text-zinc-500">{label}</div>
+        </Link>
     );
 }

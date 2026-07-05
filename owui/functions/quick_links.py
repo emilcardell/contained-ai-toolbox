@@ -1,9 +1,9 @@
 """
 title: Quick Links
-author: boxai
+author: containedai
 version: 1.0
 description: >
-  Role-aware sidebar function. Shows links to all boxai services.
+  Role-aware sidebar function. Shows links to all containedai services.
   Admins see admin tools; regular users see only the user-facing surfaces.
 """
 

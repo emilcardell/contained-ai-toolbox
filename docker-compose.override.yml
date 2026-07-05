@@ -5,10 +5,6 @@
 version: "3.9"
 
 services:
-  filebrowser:
-    ports:
-      - "8080:80"
-
   tika:
     ports:
       - "9998:9998"
@@ -28,12 +24,12 @@ services:
 
   openwebui:
     ports:
-      - "3001:8080"
+      - "3004:8080"
 
   postgres:
     ports:
-      # Host port shifted to 55432 to avoid clashing with a local postgres install.
-      - "55432:5432"
+      # Host port shifted to 55433 to avoid clashing with a local postgres install.
+      - "55433:5432"
 
   spreadsheet-mcp:
     ports:
@@ -42,8 +38,14 @@ services:
 
   searxng:
     ports:
-      - "8888:8080"
+      - "8889:8080"
+
+  research-mcp:
+    ports:
+      - "8002:8000"   # mcpo OpenAPI gateway for research-mcp
 
   admin:
     ports:
       - "3002:3000"
+    environment:
+      - RESEARCH_URL_BASE=http://localhost:8100

@@ -83,7 +83,7 @@ The chat server (`Qwen3.6-35B-A3B-Q5_K_M`) cannot serve embeddings: it was start
 - ~568M params; Q8_0 GGUF runs in <1 GB VRAM with room to spare.
 - OpenAI-compatible endpoint (`/v1/embeddings`).
 
-Exposed publicly as e.g. `https://embed.example.com/v1` (or kept LAN-internal). The boxai stack calls it directly — no local embedding container needed.
+Exposed publicly as e.g. `https://embed.example.com/v1` (or kept LAN-internal). The containedai stack calls it directly — no local embedding container needed.
 
 Swedish-only alternative: `KBLab/sentence-bert-swedish-cased` (768-dim). Stick with `bge-m3` unless the corpus is exclusively Swedish.
 
@@ -154,7 +154,7 @@ curl -X PUT http://qdrant:6333/collections/cvs/index \
 version: "3.9"
 
 networks:
-  boxai:
+  containedai:
 
 volumes:
   filebrowser_db:
@@ -173,13 +173,13 @@ services:
     volumes:
       - ./data/pdfs:/srv
       - filebrowser_db:/database
-    networks: [boxai]
+    networks: [containedai]
 
   tika:
     image: apache/tika:latest-full
     container_name: tika
     restart: unless-stopped
-    networks: [boxai]
+    networks: [containedai]
 
   qdrant:
     image: qdrant/qdrant:latest
@@ -187,7 +187,7 @@ services:
     restart: unless-stopped
     volumes:
       - qdrant_data:/qdrant/storage
-    networks: [boxai]
+    networks: [containedai]
 
   n8n:
     image: n8nio/n8n:latest
@@ -207,7 +207,7 @@ services:
     volumes:
       - n8n_data:/home/node/.n8n
       - ./data/pdfs:/data/pdfs
-    networks: [boxai]
+    networks: [containedai]
 
   openwebui:
     image: ghcr.io/open-webui/open-webui:main
@@ -227,7 +227,7 @@ services:
       - RAG_EMBEDDING_MODEL=bge-m3
     volumes:
       - openwebui_data:/app/backend/data
-    networks: [boxai]
+    networks: [containedai]
 
   caddy:
     image: caddy:2
@@ -240,7 +240,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    networks: [boxai]
+    networks: [containedai]
 ```
 
 Download `bge-m3` GGUF (e.g. from HuggingFace `gpustack/bge-m3-GGUF`) into `/opt/llm-models/bge-m3/bge-m3-Q8_0.gguf` on the **llama.cpp host** and add a second `llama.cpp` container with `--embedding --pooling mean --alias bge-m3` exposed on its own port (e.g. `8081`), reverse-proxied as `embed.example.com`.
@@ -339,7 +339,7 @@ LAN-only alternative (no public DNS): use Caddy's **internal CA** by writing `tl
 ## Folder Layout
 
 ```
-boxai/
+containedai/
 ├── docker-compose.yml
 ├── data/
 │   └── pdfs/

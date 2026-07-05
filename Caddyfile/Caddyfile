@@ -1,16 +1,15 @@
-# boxai — Caddy reverse proxy
+# containedai — Caddy reverse proxy
 # Automatic TLS via Let's Encrypt for all public subdomains.
+
+{
+    # Expose admin API on all interfaces so the admin container can reach it
+    # at http://caddy:2019. This port is NOT mapped to the host.
+    admin :2019
+}
 
 # Main chat UI
 chat.example.com {
 	reverse_proxy openwebui:8080
-}
-
-# Admin-only surfaces — protected by n8n/FileBrowser's own auth.
-# Future: add Caddy basic_auth or forward_auth here for extra hardening.
-
-files.example.com {
-	reverse_proxy filebrowser:80
 }
 
 n8n.example.com {
@@ -25,6 +24,23 @@ mcp.example.com {
 	reverse_proxy spreadsheet-mcp:8000
 }
 
+research-mcp.example.com {
+	reverse_proxy research-mcp:8000
+}
+
 admin.example.com {
 	reverse_proxy admin:3000
+}
+
+# Research collection sites — one Quartz container per collection.
+# Routes for /{slug}/* are added/removed dynamically by the admin app
+# via the Caddy JSON Admin API when a site is started or stopped.
+research.example.com {
+	respond "Research collection not found" 404
+}
+
+# Local development: research sites accessible at http://localhost:8100/{slug}/
+# Port 8100 is mapped to the host in docker-compose.override.yml.
+:8100 {
+	respond "Research collection not found" 404
 }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# boxai postgres bootstrap. Runs once on first container start (the official
+# containedai postgres bootstrap. Runs once on first container start (the official
 # postgres image executes /docker-entrypoint-initdb.d/*.sh and *.sql in
 # lexical order, against the already-created $POSTGRES_DB as $POSTGRES_USER).
 set -euo pipefail
@@ -14,10 +14,10 @@ psql -v ON_ERROR_STOP=1 \
   -- Read-only role consumed by the spreadsheet-mcp server.
   DO \$\$
   BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'boxai_ro') THEN
-      EXECUTE format('CREATE ROLE boxai_ro LOGIN PASSWORD %L', '${POSTGRES_RO_PASSWORD}');
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'containedai_ro') THEN
+      EXECUTE format('CREATE ROLE containedai_ro LOGIN PASSWORD %L', '${POSTGRES_RO_PASSWORD}');
     ELSE
-      EXECUTE format('ALTER ROLE boxai_ro WITH LOGIN PASSWORD %L', '${POSTGRES_RO_PASSWORD}');
+      EXECUTE format('ALTER ROLE containedai_ro WITH LOGIN PASSWORD %L', '${POSTGRES_RO_PASSWORD}');
     END IF;
   END
   \$\$;
@@ -57,10 +57,10 @@ psql -v ON_ERROR_STOP=1 \
   CROSS JOIN LATERAL jsonb_each(s.sheets)                          AS sheet(key, value)
   CROSS JOIN LATERAL jsonb_array_elements(sheet.value) WITH ORDINALITY AS row_data(value, idx);
 
-  -- boxai_ro privileges: SELECT only.
-  GRANT CONNECT ON DATABASE "${POSTGRES_DB}" TO boxai_ro;
-  GRANT USAGE   ON SCHEMA public             TO boxai_ro;
-  GRANT SELECT  ON ALL TABLES IN SCHEMA public TO boxai_ro;
-  GRANT SELECT  ON spreadsheet_rows TO boxai_ro;
-  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO boxai_ro;
+  -- containedai_ro privileges: SELECT only.
+  GRANT CONNECT ON DATABASE "${POSTGRES_DB}" TO containedai_ro;
+  GRANT USAGE   ON SCHEMA public             TO containedai_ro;
+  GRANT SELECT  ON ALL TABLES IN SCHEMA public TO containedai_ro;
+  GRANT SELECT  ON spreadsheet_rows TO containedai_ro;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO containedai_ro;
 SQL

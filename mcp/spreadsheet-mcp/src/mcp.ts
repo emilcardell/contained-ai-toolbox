@@ -1,4 +1,4 @@
-// boxai spreadsheet MCP server.
+// containedai spreadsheet MCP server.
 //
 // Exposes three tools to LLM clients (Open WebUI via mcpo):
 //
@@ -11,7 +11,7 @@
 //
 //   run_query(sql)
 //     Validates that the SQL is read-only single-statement, then executes
-//     it against postgres as the boxai_ro role. Returns up to 200 rows.
+//     it against postgres as the containedai_ro role. Returns up to 200 rows.
 //     The DB role is also read-only as a hard backstop.
 //
 //   get_download_url(spreadsheet_id)
@@ -151,7 +151,7 @@ async function getDownloadUrl(args: GetUrlArgs): Promise<unknown> {
 // MCP wiring
 // ---------------------------------------------------------------------------
 const server = new Server(
-    { name: 'boxai-spreadsheet', version: '0.1.0' },
+    { name: 'containedai-spreadsheet', version: '0.1.0' },
     { capabilities: { tools: {} } },
 );
 
